@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW APP.JS - CORE LIFECYCLE & GLOBAL BRIDGE ENTRY POINT (v1.0-3 Build 362)
+// VOCAFLOW APP.JS - CORE LIFECYCLE & GLOBAL BRIDGE ENTRY POINT (v1.0-4 Build 363)
 // Screen Switcher, Universal Modal Manager, Keyboard Shortcuts & Bootstrap
 // =========================================================================
 
@@ -182,10 +182,18 @@
     window.addEventListener('keydown', (e) => {
       // UNIVERSAL ESC KEY HANDLER: Closes modals, exits study modes & screens
       if (e.key === 'Escape' || e.code === 'Escape') {
+        const adblockModal = document.getElementById('modal-adblock-warning');
+        if (adblockModal && adblockModal.classList.contains('active')) {
+          e.preventDefault();
+          return;
+        }
         const activeModals = Array.from(document.querySelectorAll('.modal-overlay.active'));
         if (activeModals.length > 0) {
           e.preventDefault();
           const topModal = activeModals[activeModals.length - 1];
+          if (topModal.id === 'modal-adblock-warning') {
+            return;
+          }
           if (topModal.id === 'modal-study-exit-confirm') {
             cancelStudyEarlyExit();
             return;
@@ -428,11 +436,11 @@
       checkUrlProfileDeepLink();
     }
     if (typeof syncSoundtrackSettingsUI === 'function') syncSoundtrackSettingsUI();
-    ['click', 'touchstart', 'keydown'].forEach(evt => {
-      document.addEventListener(evt, () => {
-        if (typeof tryAutoStartSoundtrackOnUserGesture === 'function') tryAutoStartSoundtrackOnUserGesture();
-      }, { once: true });
-    });
+    if (typeof tryAutoStartSoundtrackOnUserGesture === 'function') {
+      ['click', 'touchstart', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, tryAutoStartSoundtrackOnUserGesture);
+      });
+    }
     setTimeout(() => {
       if (typeof checkAndTriggerAdBlockDetection === 'function') checkAndTriggerAdBlockDetection();
     }, 1800);

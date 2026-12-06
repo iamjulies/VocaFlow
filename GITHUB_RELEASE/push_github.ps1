@@ -3,9 +3,11 @@
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 $Host.UI.RawUI.WindowTitle = "VocaFlow - Đẩy Toàn Diện Lên GitHub (Main + Gh-Pages + User IO)"
 
-$root = (Get-Item $PSScriptRoot).Parent.FullName
-$git = "C:\Users\DELL\Documents\flutter_windows_3.47.0-stable\flutter\bin\mingit\cmd\git.exe"
-$tokenFile = Join-Path $PSScriptRoot ".git_token"
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+$root = (Get-Item $scriptDir).Parent.FullName
+$gitCmd = Get-Command git -ErrorAction SilentlyContinue
+$git = if ($gitCmd) { $gitCmd.Source } else { $null }
+$tokenFile = Join-Path $scriptDir ".git_token"
 $displayUrl = "https://github.com/iamjulies/VocaFlow.git"
 
 Clear-Host
@@ -15,8 +17,8 @@ Write-Host "   Repository: $displayUrl" -ForegroundColor White
 Write-Host "========================================================" -ForegroundColor Cyan
 Write-Host ""
 
-if (-not (Test-Path $git)) {
-    Write-Host "[X] Không tìm thấy công cụ Git tại: $git" -ForegroundColor Red
+if (-not $git -or -not (Test-Path $git)) {
+    Write-Host "[X] Không tìm thấy công cụ Git trong PATH!" -ForegroundColor Red
     return
 }
 
@@ -64,8 +66,8 @@ Copy-Item "$root\vocaflow.html" "$root\GITHUB_RELEASE\vocaflow_web_single_file.h
 
 # 2. Cập nhật bản ZIP phát hành mới nhất
 Write-Host "[1/4] Đang cập nhật gói ZIP phát hành mới nhất..." -ForegroundColor Cyan
-$zipPath = Join-Path $PSScriptRoot "VocaFlow_v1.0-3_Windows_Portable.zip"
-$rootZipPath = Join-Path $root "VocaFlow_v1.0-3_Windows_Portable.zip"
+$zipPath = Join-Path $scriptDir "VocaFlow_v1.0-4_Windows_Portable.zip"
+$rootZipPath = Join-Path $root "VocaFlow_v1.0-4_Windows_Portable.zip"
 $releaseDir = Join-Path $root "Release_App"
 
 if (Test-Path $releaseDir) {
@@ -77,18 +79,19 @@ if (Test-Path $releaseDir) {
     [System.IO.Compression.ZipFile]::CreateFromDirectory($releaseDir, $zipPath)
     Copy-Item $zipPath $rootZipPath -Force
     
-    Write-Host "  -> Đã tạo gói: VocaFlow_v1.0-3_Windows_Portable.zip" -ForegroundColor Green
+    Write-Host "  -> Đã tạo gói: VocaFlow_v1.0-4_Windows_Portable.zip" -ForegroundColor Green
 }
 Write-Host ""
 
 # 3. Đẩy lên iamjulies/VocaFlow -> main
 Write-Host ""
 Write-Host "[2/4] Đang lưu và đẩy lên iamjulies/VocaFlow (main)..." -ForegroundColor Cyan
+& $git -C $root config http.postBuffer 524288000
 & $git -C $root remote remove origin 2>$null
 & $git -C $root remote add origin $vocaFlowRemote
 & $git -C $root branch -M main
 & $git -C $root add .
-$commitMsg = "feat: Release v1.0-3 (Build 362) $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+$commitMsg = "feat: Release v1.0-4 (Build 363) $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 & $git -C $root commit -m $commitMsg 2>$null
 & $git -C $root push -u origin main --force
 

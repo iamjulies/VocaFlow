@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 09-AI-MENTOR.JS (v1.0-3 Build 362)
+// VOCAFLOW 09-AI-MENTOR.JS (v1.0-4 Build 363)
 // Gemini AI chatbot, quick chips, quota management, multi-key pool
 // =========================================================================
 
@@ -1218,6 +1218,7 @@
 
     async function startAiMiniVoiceRecord(vId, targetWord) {
       try {
+        if (typeof pauseSoundtrackForActivity === 'function') pauseSoundtrackForActivity('ai-voice-record');
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         aiMiniVoiceRecorder = new MediaRecorder(stream);
         aiMiniVoiceChunks = [];
@@ -1227,6 +1228,7 @@
         };
 
         aiMiniVoiceRecorder.onstop = async () => {
+          if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('ai-voice-record');
           const blob = new Blob(aiMiniVoiceChunks, { type: 'audio/webm' });
           stream.getTracks().forEach(t => t.stop());
           evaluateAiMiniVoiceAudio(vId, targetWord, blob);
@@ -1247,11 +1249,13 @@
         }
 
       } catch (err) {
+        if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('ai-voice-record');
         showToast('⚠️ Không thể truy cập Microphone!');
       }
     }
 
     function stopAiMiniVoiceRecord(vId, targetWord) {
+      if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('ai-voice-record');
       if (aiMiniVoiceRecorder && aiMiniVoiceRecorder.state !== 'inactive') {
         aiMiniVoiceRecorder.stop();
       }

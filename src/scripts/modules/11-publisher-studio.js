@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 11-PUBLISHER-STUDIO.JS (v1.0-3 Build 362)
+// VOCAFLOW 11-PUBLISHER-STUDIO.JS (v1.0-4 Build 363)
 // VocaLib Community Library, VocaStudio publisher portal, deck sharing
 // =========================================================================
 

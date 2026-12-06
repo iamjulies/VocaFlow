@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 07-SPEAKING-ENGINE.JS (v1.0-3 Build 362)
+// VOCAFLOW 07-SPEAKING-ENGINE.JS (v1.0-4 Build 363)
 // AI Speaking Lab, MediaRecorder, VAD, Gemini audio analysis, multi-take economy & IndexedDB Best Take
 // =========================================================================
 
@@ -1142,6 +1142,7 @@
     async function startSpeakingRecord() {
       try {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
+        if (typeof pauseSoundtrackForActivity === 'function') pauseSoundtrackForActivity('speaking-record');
         const stream = await getSpeakingAudioStream();
 
         const mimeType = getSupportedAudioMimeType();
@@ -1163,6 +1164,7 @@
         };
 
         speakingMediaRecorder.onstop = async () => {
+          if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('speaking-record');
           if (speakingCurrentMediaStream) {
             try { speakingCurrentMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
             speakingCurrentMediaStream = null;
@@ -1246,12 +1248,14 @@
 
       } catch (err) {
         console.error('Mic Error:', err);
+        if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('speaking-record');
         showToast('⚠️ Không thể truy cập Microphone! Vui lòng kiểm tra quyền Micro của trình duyệt.');
         resetSpeakingWordState();
       }
     }
 
     function stopSpeakingRecord() {
+      if (typeof resumeSoundtrackForActivity === 'function') resumeSoundtrackForActivity('speaking-record');
       if (speakingRecordTimerInterval) {
         clearInterval(speakingRecordTimerInterval);
         speakingRecordTimerInterval = null;
@@ -2306,10 +2310,19 @@ RETURN ONLY VALID JSON MATCHING THIS EXACT SCHEMA WITHOUT MARKDOWN BLOCKS:
     function playCurrentWordBestTake() {
       if (currentWordBestTakeBlobUrl) {
         const audio = new Audio(currentWordBestTakeBlobUrl);
+        if (typeof duckSoundtrack === 'function') duckSoundtrack('speaking-playback');
+        const releaseDuck = () => {
+          if (typeof unduckSoundtrack === 'function') unduckSoundtrack('speaking-playback');
+        };
+        const safety = setTimeout(releaseDuck, 12000);
+        audio.onended = () => { clearTimeout(safety); releaseDuck(); };
+        audio.onerror = () => { clearTimeout(safety); releaseDuck(); };
         audio.play().then(() => {
           const score = document.getElementById('spk-best-take-score')?.textContent || '';
           showToast(`🎧 Đang phát bản thu tốt nhất (${score}đ)...`);
         }).catch(e => {
+          clearTimeout(safety);
+          releaseDuck();
           console.warn('Playback error:', e);
           showToast('⚠️ Lỗi khi phát bản thu tốt nhất!');
         });
@@ -2652,9 +2665,18 @@ RETURN ONLY VALID JSON MATCHING THIS EXACT SCHEMA WITHOUT MARKDOWN BLOCKS:
     function playSpeakingUserAudio() {
       if (speakingAudioBlobUrl) {
         const audio = new Audio(speakingAudioBlobUrl);
+        if (typeof duckSoundtrack === 'function') duckSoundtrack('speaking-playback');
+        const releaseDuck = () => {
+          if (typeof unduckSoundtrack === 'function') unduckSoundtrack('speaking-playback');
+        };
+        const safety = setTimeout(releaseDuck, 12000);
+        audio.onended = () => { clearTimeout(safety); releaseDuck(); };
+        audio.onerror = () => { clearTimeout(safety); releaseDuck(); };
         audio.play().then(() => {
           showToast('🎧 Đang phát lại bản thu âm của bạn...');
         }).catch(e => {
+          clearTimeout(safety);
+          releaseDuck();
           console.warn('Audio playback error:', e);
           showToast('⚠️ Không thể phát bản thu âm!');
         });

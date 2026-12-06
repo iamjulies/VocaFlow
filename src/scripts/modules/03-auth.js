@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 03-AUTH.JS (v1.0-3 Build 362)
+// VOCAFLOW 03-AUTH.JS (v1.0-4 Build 363)
 // Authentication, Cloud Sync, Community, Profiles & Social Network
 // =========================================================================
 
@@ -2232,7 +2232,8 @@ Trả về định dạng JSON DUY NHẤT (không kèm markdown \`\`\`json):
             rawWords: uWords,
             isVip: isVipStudent,
             vipTier: vipTierStudent,
-            vipExpiresAt: isVipStudent ? vipExp : 0
+            vipExpiresAt: isVipStudent ? vipExp : 0,
+            mergedDuplicateUids: []
           };
 
           const existingIdx = studentsList.findIndex(st => (st.email || '').trim().toLowerCase() === normEmail);
@@ -2244,8 +2245,21 @@ Trả về định dạng JSON DUY NHẤT (không kèm markdown \`\`\`json):
               (candidateStudent.isVip && !existing.isVip) ||
               (candidateStudent.isVip === existing.isVip && candidateSyncTime > existingSyncTime) ||
               (candidateStudent.isVip === existing.isVip && candidateSyncTime === existingSyncTime && candidateStudent.points > existing.points);
+            const mergedSet = new Set([
+              ...(Array.isArray(existing.mergedDuplicateUids) ? existing.mergedDuplicateUids : []),
+              ...(Array.isArray(candidateStudent.mergedDuplicateUids) ? candidateStudent.mergedDuplicateUids : [])
+            ]);
             if (shouldReplace) {
+              if (existing.uid && existing.uid !== candidateStudent.uid) {
+                mergedSet.add(existing.uid);
+              }
+              candidateStudent.mergedDuplicateUids = Array.from(mergedSet);
               studentsList[existingIdx] = candidateStudent;
+            } else {
+              if (candidateStudent.uid && candidateStudent.uid !== existing.uid) {
+                mergedSet.add(candidateStudent.uid);
+              }
+              existing.mergedDuplicateUids = Array.from(mergedSet);
             }
           } else {
             studentsList.push(candidateStudent);
@@ -2253,29 +2267,7 @@ Trả về định dạng JSON DUY NHẤT (không kèm markdown \`\`\`json):
         }
 
         adminStudentsData = studentsList;
-
-        const totalStudents = adminStudentsData.length;
-        const totalDecks = adminStudentsData.reduce((sum, s) => sum + s.deckCount, 0);
-        const totalWords = adminStudentsData.reduce((sum, s) => sum + s.wordCount, 0);
-        const totalPoints = adminStudentsData.reduce((sum, s) => sum + s.points, 0);
-
-        const sCountEl = document.getElementById('admin-stat-total-students');
-        const dCountEl = document.getElementById('admin-stat-total-decks');
-        const pCountEl = document.getElementById('admin-stat-total-points');
-
-        if (sCountEl) sCountEl.textContent = totalStudents + ' Flower';
-        if (dCountEl) dCountEl.textContent = totalDecks + ' bộ (' + totalWords + ' từ)';
-        if (pCountEl) pCountEl.textContent = totalPoints.toLocaleString() + ' VoCoin';
-
-        // Update Pill Counts (v0.10.10-37)
-        const vipCount = adminStudentsData.filter(s => s.isVip).length;
-        const freeCount = totalStudents - vipCount;
-        const pillAll = document.getElementById('admin-pill-count-all');
-        const pillVip = document.getElementById('admin-pill-count-vip');
-        const pillFree = document.getElementById('admin-pill-count-free');
-        if (pillAll) pillAll.textContent = totalStudents;
-        if (pillVip) pillVip.textContent = vipCount;
-        if (pillFree) pillFree.textContent = freeCount;
+        updateAdminStudentsStatsUI();
 
         renderAdminStudentsTable();
       } catch (err) {
@@ -2284,6 +2276,31 @@ Trả về định dạng JSON DUY NHẤT (không kèm markdown \`\`\`json):
       }
     }
     window.fetchAdminStudentsList = fetchAdminStudentsList;
+
+    function updateAdminStudentsStatsUI() {
+      const totalStudents = adminStudentsData.length;
+      const totalDecks = adminStudentsData.reduce((sum, s) => sum + (s.deckCount || 0), 0);
+      const totalWords = adminStudentsData.reduce((sum, s) => sum + (s.wordCount || 0), 0);
+      const totalPoints = adminStudentsData.reduce((sum, s) => sum + (s.points || 0), 0);
+
+      const sCountEl = document.getElementById('admin-stat-total-students');
+      const dCountEl = document.getElementById('admin-stat-total-decks');
+      const pCountEl = document.getElementById('admin-stat-total-points');
+
+      if (sCountEl) sCountEl.textContent = totalStudents + ' Flower';
+      if (dCountEl) dCountEl.textContent = totalDecks + ' bộ (' + totalWords + ' từ)';
+      if (pCountEl) pCountEl.textContent = totalPoints.toLocaleString() + ' VoCoin';
+
+      const vipCount = adminStudentsData.filter(s => s.isVip).length;
+      const freeCount = totalStudents - vipCount;
+      const pillAll = document.getElementById('admin-pill-count-all');
+      const pillVip = document.getElementById('admin-pill-count-vip');
+      const pillFree = document.getElementById('admin-pill-count-free');
+      if (pillAll) pillAll.textContent = totalStudents;
+      if (pillVip) pillVip.textContent = vipCount;
+      if (pillFree) pillFree.textContent = freeCount;
+    }
+    window.updateAdminStudentsStatsUI = updateAdminStudentsStatsUI;
 
     let adminStudentsPillFilter = 'all';
 
@@ -2457,17 +2474,38 @@ Trả về định dạng JSON DUY NHẤT (không kèm markdown \`\`\`json):
     window.filterAdminStudents = filterAdminStudents;
 
     async function deleteStudentAccountOnCloud(uid, displayName) {
-      if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản "${displayName}" (UID: ${uid}) khỏi hệ thống không?`)) return;
+      const student = adminStudentsData.find(s => s.uid === uid);
+      const duplicateUids = (student && Array.isArray(student.mergedDuplicateUids))
+        ? student.mergedDuplicateUids.filter(dUid => dUid && dUid !== uid)
+        : [];
+      const duplicateNote = duplicateUids.length > 0
+        ? `\n(Lưu ý: Sẽ xóa luôn ${duplicateUids.length} node phụ trùng email trên Cloud để tránh tự khôi phục.)`
+        : '';
+      if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản "${displayName}" (UID: ${uid}) khỏi hệ thống không?${duplicateNote}`)) return;
       try {
         const rtdbUrl = firebaseConfig.databaseURL || 'https://vocaflow-e866c-default-rtdb.asia-southeast1.firebasedatabase.app';
-        const authParam = (currentUser && currentUser.idToken) ? '?auth=' + currentUser.idToken : '';
-        const res = await fetch(`${rtdbUrl}/users/${uid}.json${authParam}`, { method: 'DELETE' });
-        if (res.ok) {
-          adminStudentsData = adminStudentsData.filter(s => s.uid !== uid);
+        const token = typeof getFreshCloudAuthToken === 'function' ? await getFreshCloudAuthToken() : (currentUser && currentUser.idToken ? currentUser.idToken : '');
+        const authParam = token ? '?auth=' + token : '';
+
+        const primaryRes = await fetch(`${rtdbUrl}/users/${uid}.json${authParam}`, { method: 'DELETE' });
+        if (primaryRes.ok) {
+          const extraDeletes = [
+            fetch(`${rtdbUrl}/vip_users_index/${uid}.json${authParam}`, { method: 'DELETE' })
+          ];
+          duplicateUids.forEach(dupUid => {
+            extraDeletes.push(fetch(`${rtdbUrl}/users/${dupUid}.json${authParam}`, { method: 'DELETE' }));
+            extraDeletes.push(fetch(`${rtdbUrl}/vip_users_index/${dupUid}.json${authParam}`, { method: 'DELETE' }));
+          });
+          await Promise.allSettled(extraDeletes);
+
+          adminStudentsData = adminStudentsData.filter(s => s.uid !== uid && !duplicateUids.includes(s.uid));
+          updateAdminStudentsStatsUI();
           renderAdminStudentsTable();
-          showToast(`Đã xóa tài khoản "${displayName}" thành công!`);
+          showToast(duplicateUids.length > 0
+            ? `Đã xóa tài khoản "${displayName}" (+${duplicateUids.length} node trùng email) & chỉ mục VIP thành công!`
+            : `Đã xóa tài khoản "${displayName}" thành công!`);
         } else {
-          showToast(`Lỗi khi xóa tài khoản: ${res.status}`);
+          showToast(`Lỗi khi xóa tài khoản: ${primaryRes.status}`);
         }
       } catch (e) {
         showToast(`Lỗi: ${e.message}`);

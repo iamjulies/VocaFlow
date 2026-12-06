@@ -1,19 +1,22 @@
-# CURRENT TASK: VOCAFLOW v1.0-3 (BUILD 362) — ADBLOCK DETECTOR & VOCASOUNDTRACK BGM INTEGRATION
+# CURRENT TASK: VOCAFLOW v1.0-4 (BUILD 363) — COMPREHENSIVE BUGFIXES, SOUNDTRACK DUCKING & REPO CLEANUP
 
-## Status: COMPLETED & DEPLOYED (100% PASS)
-- **Version**: `v1.0-3 (Build 362)`
+## Status: COMPLETED & VERIFIED
+- **Version**: `v1.0-4 (Build 363)`
 - **Completed Tasks**:
-  1. **AdBlock Detector & Warning Modal (`modal-adblock-warning.html`)**:
-     - Dual detection mechanism: DOM bait element (`.adsbox`, `.pub_300x250`, etc.) and network bait fetch (`pagead2.googlesyndication.com`).
-     - Distinctive UX requested by Hạo:
-       - Big, bold, gradient button: `✨ TÔI ĐÃ TẮT TRÌNH CHẶN QUẢNG CÁO (TẢI LẠI TRANG)`
-       - VIP upgrade button: `👑 Hoặc Nâng Cấp VocaVIP`
-       - Tiny, faint link: `tao kh ủng hộ app của mày, tao vẫn xài trình chặn ads` (temporarily bypasses for current session, reappears on reload).
-     - 100% exempt for VocaVIP users (`isUserVip() === true`).
-  2. **VocaFlow Soundtrack BGM (`VocaSoundtrack.mp3`)**:
-     - Integrated `VocaSoundtrack.mp3` into `audio/` across PWA, Windows Desktop (`Release_App/audio/`), and Cloud CDN fallback (`https://iamjulies.github.io/VocaFlow/audio/VocaSoundtrack.mp3`).
-     - Default moderate volume of 25% for gentle background listening.
-     - Controls in Settings (`modal-settings.html`): On/off toggle and 0-100% volume slider with real-time feedback.
-     - Auto-resumes smoothly on first user gesture (`click`, `touchstart`, `keydown`).
-  3. **7-Point Version Sync & Multi-Deploy**:
-     - Synchronized `v1.0-3 (Build 362)` across all 7 required locations, compiled `VocaFlow.exe`, verified 100% PASS on `test_suite_v1.ps1`, and deployed to all 3 GitHub remotes.
+  1. **AdBlock Warning Modal & Detection Fixes**:
+     - Removed inline `display: none;` from `#modal-adblock-warning` (`modal-adblock-warning.html`) so `.modal-overlay.active { display: flex; }` renders properly.
+     - Blocked `Escape` key from closing `#modal-adblock-warning` (`app.js`).
+     - Added `navigator.onLine` guard and `AbortController` timeout in `checkAndTriggerAdBlockDetection()` (`02-state-core.js`).
+  2. **VocaSoundtrack BGM Default ON, Gesture Fix, Ducking & Text Fixes**:
+     - Changed `soundtrackEnabledSetting` default to ON (`!== 'false'`) at 25% volume with `Number.isFinite(...)` validation.
+     - Fixed `tryAutoStartSoundtrackOnUserGesture` listener registration/removal in `app.js` and `02-state-core.js`.
+     - Added auto-ducking during TTS / Dictation / Speaking playback and auto-pause during Speaking / AI Voice recording with automatic restoration.
+     - Fixed settings comment (`modal-settings.html`) and mojibake `showToast` in `setAdminVipStatus` (`02-state-core.js`).
+  3. **Quizlet-Style Autocomplete Race Condition & Feedback (`04-decks-manager.js`)**:
+     - Verified `#modal-word.active` and input focus state after async Datamuse/Google Translate fetches complete.
+     - Added clear offline / empty-result `showToast` feedback on manual `💡 Gợi ý nghĩa` (`forceShow = true`).
+  4. **Admin Portal Account Deletion & Duplicate Cleanup (`03-auth.js`)**:
+     - Updated `deleteStudentAccountOnCloud` to delete `/vip_users_index/${uid}.json`, purge merged duplicate email nodes (`mergedDuplicateUids`), and refresh live stats/pills via `updateAdminStudentsStatsUI()`.
+  5. **Script Portability, `.gitignore`, Pre-Flight Tests & 7-Point Version Sync (`v1.0-4 Build 363`)**:
+     - Replaced old hardcoded repo and `git.exe` paths in `build_vocaflow.ps1`, `test_suite_v1.ps1`, and `GITHUB_RELEASE/push_github.ps1` using `$PSScriptRoot` and `Get-Command git`.
+     - Added `*_err.txt` / `edge_eval_err.txt` / `*.log` to `.gitignore`, untracked temp logs, expanded `test_suite_v1.ps1` assertions, and synchronized `v1.0-4 (Build 363)` across all 7 version points.

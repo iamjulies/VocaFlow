@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 06D-CLOZE-ENGINE.JS (v1.0-3 Build 362 - EXTENDED LEARNING MODE BETA)
+// VOCAFLOW 06D-CLOZE-ENGINE.JS (v1.0-4 Build 363 - EXTENDED LEARNING MODE BETA)
 // Contextual Reading & Cloze Test Passage Generator with Strict JSON Schema
 // =========================================================================
 
@@ -1157,6 +1157,7 @@ function playClozePassageAudio() {
 
     clozeSpeechUtterance.onstart = () => {
       clozeIsAudioPlaying = true;
+      if (typeof duckSoundtrack === 'function') duckSoundtrack('cloze-tts');
       const indicator = document.getElementById('cloze-audio-playing-indicator');
       const icon = document.getElementById('cloze-tts-icon');
       const label = document.getElementById('cloze-tts-label');
@@ -1187,6 +1188,7 @@ function stopClozePassageAudio() {
   }
   clozeIsAudioPlaying = false;
   clozeSpeechUtterance = null;
+  if (typeof unduckSoundtrack === 'function') unduckSoundtrack('cloze-tts');
   const indicator = document.getElementById('cloze-audio-playing-indicator');
   const icon = document.getElementById('cloze-tts-icon');
   const label = document.getElementById('cloze-tts-label');

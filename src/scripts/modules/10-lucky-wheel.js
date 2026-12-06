@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 10-LUCKY-WHEEL.JS (v1.0-3 Build 362)
+// VOCAFLOW 10-LUCKY-WHEEL.JS (v1.0-4 Build 363)
 // Lucky wheel canvas, spin purchase, rewarded video ads, monetization
 // =========================================================================
 

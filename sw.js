@@ -1,7 +1,7 @@
 ﻿// =========================================================================
-// VOCAFLOW PWA CACHE & OFFLINE ENGINE (v1.0-0)
+// VOCAFLOW PWA CACHE & OFFLINE ENGINE (v1.0-4)
 // =========================================================================
-const CACHE_NAME = 'vocaflow-pwa-v1.0-3';
+const CACHE_NAME = 'vocaflow-pwa-v1.0-4';
 const ASSETS = [
   './',
   './index.html',

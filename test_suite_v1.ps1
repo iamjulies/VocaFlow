@@ -1,10 +1,10 @@
-# =========================================================================
-# VOCAFLOW PRODUCTION PRE-FLIGHT TEST SUITE (v1.0-3 Build 362)
+﻿# =========================================================================
+# VOCAFLOW PRODUCTION PRE-FLIGHT TEST SUITE (v1.0-4 Build 363)
 # =========================================================================
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } else { "C:\Users\DELL\Documents\Modding\VocaFlow" }
+$root = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $total = 0
 $passed = 0
 
@@ -19,20 +19,23 @@ function Assert-Check($desc, $cond) {
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "   VOCAFLOW PRODUCTION PRE-FLIGHT AUDIT - v1.0-3 (BUILD 362)" -ForegroundColor Yellow
+Write-Host "   VOCAFLOW PRODUCTION PRE-FLIGHT AUDIT - v1.0-4 (BUILD 363)" -ForegroundColor Yellow
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # -------------------------------------------------------------------------
 # TEST 1: ZERO-LEAK AUDIT (.gitignore & secrets)
 # -------------------------------------------------------------------------
 Write-Host "`n--- GIAI DOAN 1: SECURITY & SENSITIVE DATA SCAN ---" -ForegroundColor Cyan
-$git = "C:\Users\DELL\Documents\flutter_windows_3.47.0-stable\flutter\bin\mingit\cmd\git.exe"
+$gitCmd = Get-Command git -ErrorAction SilentlyContinue
+$git = if ($gitCmd) { $gitCmd.Source } else { "git" }
 $ignored1 = & $git -C $root check-ignore .git_token
 $ignored2 = & $git -C $root check-ignore GITHUB_RELEASE/.git_token
 $ignored3 = & $git -C $root check-ignore my_secret.token
+$ignored4 = & $git -C $root check-ignore edge_eval_err.txt
 Assert-Check ".gitignore hides .git_token" ($ignored1 -ne $null -and $ignored1.Contains(".git_token"))
 Assert-Check ".gitignore hides GITHUB_RELEASE/.git_token" ($ignored2 -ne $null -and $ignored2.Contains(".git_token"))
 Assert-Check ".gitignore hides *.token" ($ignored3 -ne $null -and $ignored3.Contains(".token"))
+Assert-Check ".gitignore hides edge_eval_err.txt and *_err.txt" ($ignored4 -ne $null -and $ignored4.Contains("edge_eval_err.txt"))
 
 $stateCore = [System.IO.File]::ReadAllText("$root\src\scripts\modules\02-state-core.js", [System.Text.Encoding]::UTF8)
 Assert-Check "Gemini key uses localStorage getter" ($stateCore.Contains("STORAGE_KEY_GEMINI_KEY") -and $stateCore.Contains("getEffectiveGeminiApiKey"))
@@ -86,12 +89,12 @@ Assert-Check "Periodic sync guarded with document.hidden" ($authJs.Contains("doc
 
 $swJs = [System.IO.File]::ReadAllText("$root\sw.js", [System.Text.Encoding]::UTF8)
 $releaseSw = [System.IO.File]::ReadAllText("$root\Release_App\sw.js", [System.Text.Encoding]::UTF8)
-Assert-Check "sw.js cache name updated to vocaflow-pwa-v1.0-3" ($swJs.Contains("vocaflow-pwa-v1.0-3"))
-Assert-Check "Release_App/sw.js cache name updated to vocaflow-pwa-v1.0-3" ($releaseSw.Contains("vocaflow-pwa-v1.0-3"))
+Assert-Check "sw.js cache name updated to vocaflow-pwa-v1.0-4" ($swJs.Contains("vocaflow-pwa-v1.0-4"))
+Assert-Check "Release_App/sw.js cache name updated to vocaflow-pwa-v1.0-4" ($releaseSw.Contains("vocaflow-pwa-v1.0-4"))
 Assert-Check "sw.js caches VocaSoundtrack.mp3" ($swJs.Contains("VocaSoundtrack.mp3"))
 
 # -------------------------------------------------------------------------
-# TEST 5: 7-POINT VERSION CONSISTENCY (v1.0-3 Build 362)
+# TEST 5: 7-POINT VERSION CONSISTENCY (v1.0-4 Build 363)
 # -------------------------------------------------------------------------
 Write-Host "`n--- GIAI DOAN 5: 7-POINT VERSION CONSISTENCY ---" -ForegroundColor Cyan
 $settingsModal = [System.IO.File]::ReadAllText("$root\src\components\modals\modal-settings.html", [System.Text.Encoding]::UTF8)
@@ -101,42 +104,52 @@ $pushPs1 = [System.IO.File]::ReadAllText("$root\GITHUB_RELEASE\push_github.ps1",
 $overview = [System.IO.File]::ReadAllText("$root\VOCAFLOW_OVERVIEW.txt", [System.Text.Encoding]::UTF8)
 $currentTask = [System.IO.File]::ReadAllText("$root\CURRENT_TASK.md", [System.Text.Encoding]::UTF8)
 
-Assert-Check "1. modal-settings.html has 'VocaFlow v1.0-3 (Build 362)'" ($settingsModal.Contains("VocaFlow v1.0-3 (Build 362)"))
-Assert-Check "2. 02-state-core.js has VOCAFLOW_APP_VERSION = 'v1.0-3'" ($stateCore.Contains("VOCAFLOW_APP_VERSION = 'v1.0-3'"))
-Assert-Check "   02-state-core.js has VOCAFLOW_APP_BUILD = 362" ($stateCore.Contains("VOCAFLOW_APP_BUILD = 362"))
-Assert-Check "3. sw.js has 'vocaflow-pwa-v1.0-3'" ($swJs.Contains("vocaflow-pwa-v1.0-3"))
-Assert-Check "4. pubspec.yaml has 'version: 1.0.3+362'" ($pubspec.Contains("version: 1.0.3+362"))
-Assert-Check "5. Program.cs has 'VocaFlow v1.0-3'" ($programCs.Contains("VocaFlow v1.0-3"))
-Assert-Check "6. push_github.ps1 has 'VocaFlow_v1.0-3_Windows_Portable.zip'" ($pushPs1.Contains("VocaFlow_v1.0-3_Windows_Portable.zip"))
-Assert-Check "   push_github.ps1 has 'Release v1.0-3 (Build 362)'" ($pushPs1.Contains("Release v1.0-3 (Build 362)"))
-Assert-Check "7. VOCAFLOW_OVERVIEW.txt has 'v1.0-3 (Build 362)'" ($overview.Contains("v1.0-3 (Build 362)"))
-Assert-Check "   CURRENT_TASK.md has 'v1.0-3 (Build 362)'" ($currentTask.Contains("v1.0-3 (Build 362)"))
+Assert-Check "1. modal-settings.html has 'VocaFlow v1.0-4 (Build 363)'" ($settingsModal.Contains("VocaFlow v1.0-4 (Build 363)"))
+Assert-Check "2. 02-state-core.js has VOCAFLOW_APP_VERSION = 'v1.0-4'" ($stateCore.Contains("VOCAFLOW_APP_VERSION = 'v1.0-4'"))
+Assert-Check "   02-state-core.js has VOCAFLOW_APP_BUILD = 363" ($stateCore.Contains("VOCAFLOW_APP_BUILD = 363"))
+Assert-Check "3. sw.js has 'vocaflow-pwa-v1.0-4'" ($swJs.Contains("vocaflow-pwa-v1.0-4"))
+Assert-Check "4. pubspec.yaml has 'version: 1.0.4+363'" ($pubspec.Contains("version: 1.0.4+363"))
+Assert-Check "5. Program.cs has 'VocaFlow v1.0-4'" ($programCs.Contains("VocaFlow v1.0-4"))
+Assert-Check "6. push_github.ps1 has 'VocaFlow_v1.0-4_Windows_Portable.zip'" ($pushPs1.Contains("VocaFlow_v1.0-4_Windows_Portable.zip"))
+Assert-Check "   push_github.ps1 has 'Release v1.0-4 (Build 363)'" ($pushPs1.Contains("Release v1.0-4 (Build 363)"))
+Assert-Check "7. VOCAFLOW_OVERVIEW.txt has 'v1.0-4 (Build 363)'" ($overview.Contains("v1.0-4 (Build 363)"))
+Assert-Check "   CURRENT_TASK.md has 'v1.0-4 (Build 363)'" ($currentTask.Contains("v1.0-4 (Build 363)"))
 
 # -------------------------------------------------------------------------
-# TEST 6: v1.0-3 FEATURE VERIFICATION (ADBLOCK DETECTOR & SOUNDTRACK BGM)
+# TEST 6: v1.0-4 FEATURE VERIFICATION (ADBLOCK, SOUNDTRACK, AUTOCOMPLETE, ADMIN)
 # -------------------------------------------------------------------------
-Write-Host "`n--- GIAI DOAN 6: ADBLOCK DETECTOR & SOUNDTRACK BGM AUDIT ---" -ForegroundColor Cyan
+Write-Host "`n--- GIAI DOAN 6: v1.0-4 BUGFIXES & FEATURE VERIFICATION ---" -ForegroundColor Cyan
 $adblockModalPath = "$root\src\components\modals\modal-adblock-warning.html"
+$appCss = [System.IO.File]::ReadAllText("$root\src\styles\app.css", [System.Text.Encoding]::UTF8)
+$vocaHtmlContent = [System.IO.File]::ReadAllText($vocaHtml, [System.Text.Encoding]::UTF8)
+$appJsContent = [System.IO.File]::ReadAllText("$root\src\scripts\app.js", [System.Text.Encoding]::UTF8)
+$decksJsContent = [System.IO.File]::ReadAllText("$root\src\scripts\modules\04-decks-manager.js", [System.Text.Encoding]::UTF8)
+
 Assert-Check "modal-adblock-warning.html exists" (Test-Path $adblockModalPath)
 if (Test-Path $adblockModalPath) {
     $adblockModalContent = [System.IO.File]::ReadAllText($adblockModalPath, [System.Text.Encoding]::UTF8)
     Assert-Check "AdBlock modal contains id modal-adblock-warning" ($adblockModalContent.Contains("modal-adblock-warning"))
+    Assert-Check "AdBlock modal has NO inline display: none override" ($adblockModalContent -notmatch 'id="modal-adblock-warning"[^>]*display:\s*none')
     Assert-Check "AdBlock modal contains reload button handleAdBlockTurnOffAndReload" ($adblockModalContent.Contains("handleAdBlockTurnOffAndReload"))
     Assert-Check "AdBlock modal contains bypass function bypassAdBlockWarningTemporarily" ($adblockModalContent.Contains("bypassAdBlockWarningTemporarily"))
 }
+Assert-Check "vocaflow.html #modal-adblock-warning has NO inline display: none" ($vocaHtmlContent -notmatch 'id="modal-adblock-warning"[^>]*display:\s*none')
+Assert-Check "CSS .modal-overlay.active uses display: flex" ($appCss -match '\.modal-overlay\.active\s*\{[^}]*display:\s*flex' -and $vocaHtmlContent -match '\.modal-overlay\.active\s*\{[^}]*display:\s*flex')
+Assert-Check "app.js blocks Escape key for #modal-adblock-warning" ($appJsContent.Contains("modal-adblock-warning") -and $appJsContent.Contains("adblockModal.classList.contains('active')"))
 
 Assert-Check "VocaSoundtrack.mp3 exists in audio/" (Test-Path "$root\audio\VocaSoundtrack.mp3")
 Assert-Check "VocaSoundtrack.mp3 exists in Release_App/audio/" (Test-Path "$root\Release_App\audio\VocaSoundtrack.mp3")
-Assert-Check "02-state-core.js has initVocaSoundtrackAudio" ($stateCore.Contains("initVocaSoundtrackAudio"))
-Assert-Check "02-state-core.js has checkAndTriggerAdBlockDetection" ($stateCore.Contains("checkAndTriggerAdBlockDetection"))
-Assert-Check "02-state-core.js has bypassAdBlockWarningTemporarily" ($stateCore.Contains("bypassAdBlockWarningTemporarily"))
+Assert-Check "02-state-core.js Soundtrack defaults ON with Number.isFinite guard & ducking" ($stateCore.Contains("!== 'false'") -and $stateCore.Contains("Number.isFinite") -and $stateCore.Contains("duckSoundtrack") -and $stateCore.Contains("pauseSoundtrackForActivity"))
+Assert-Check "02-state-core.js checkAndTriggerAdBlockDetection guards navigator.onLine & AbortController" ($stateCore.Contains("navigator.onLine === false") -and $stateCore.Contains("AbortController"))
+Assert-Check "04-decks-manager.js guards autocomplete focus/active modal" ($decksJsContent.Contains("isWordModalAndTermInputActive"))
+Assert-Check "03-auth.js deletes vip_users_index and merged duplicates cleanly" ($authJs.Contains("vip_users_index") -and $authJs.Contains("mergedDuplicateUids") -and $authJs.Contains("updateAdminStudentsStatsUI"))
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   KET QUA KIEM TRA: $passed / $total DIEU KIEN DAT CHUAN" -ForegroundColor $(if ($passed -eq $total) { "Green" } else { "Yellow" })
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 if ($passed -eq $total) {
-    Write-Host "`n*** 100% PASS! SAN SANG BIEN DICH VA PHAT HANH v1.0-3! ***`n" -ForegroundColor Green
+    Write-Host "`n*** 100% PASS! SAN SANG BIEN DICH VA PHAT HANH v1.0-4! ***`n" -ForegroundColor Green
     exit 0
 } else {
     Write-Host "`n*** CO LOI CHUA DAT CHUAN, KIEM TRA LAI! ***`n" -ForegroundColor Red

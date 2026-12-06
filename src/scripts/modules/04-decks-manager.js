@@ -1,5 +1,5 @@
 ﻿// =========================================================================
-// VOCAFLOW 04-DECKS-MANAGER.JS (v1.0-3 Build 362)
+// VOCAFLOW 04-DECKS-MANAGER.JS (v1.0-4 Build 363)
 // Quản lý VocaDecks, Vocabulary Lists, Import/Export & CRUD Operations
 // =========================================================================
 
@@ -4067,7 +4067,7 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
     }
 
     // =========================================================================
-    // QUIZLET-STYLE LIVE TERM & MEANING AUTOCOMPLETE ENGINE (v1.0-3 Build 362)
+    // QUIZLET-STYLE LIVE TERM & MEANING AUTOCOMPLETE ENGINE (v1.0-4 Build 363)
     // =========================================================================
     let wordTermSuggestTimer = null;
     let wordTermHideTimer = null;
@@ -4204,10 +4204,21 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
       activeTermSuggestionIndex = -1;
     }
 
+    function isWordModalAndTermInputActive() {
+      const modalEl = document.getElementById('modal-word');
+      const termEl = document.getElementById('word-term');
+      return !!(modalEl && modalEl.classList.contains('active') && termEl && document.activeElement === termEl);
+    }
+
     async function fetchAndRenderWordTermSuggestions(rawQuery) {
       const q = (rawQuery || '').trim();
       const lowerQ = q.toLowerCase();
       if (lowerQ.length < 2) {
+        hideWordTermSuggestions();
+        return;
+      }
+
+      if (!isWordModalAndTermInputActive()) {
         hideWordTermSuggestions();
         return;
       }
@@ -4227,7 +4238,7 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
       let merged = [...prefixMatches, ...substrMatches].slice(0, 5);
 
       // Render immediate local suggestions first if available
-      if (merged.length > 0) {
+      if (merged.length > 0 && isWordModalAndTermInputActive()) {
         renderWordTermSuggestionsDOM(merged, q);
       }
 
@@ -4249,7 +4260,10 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
         if (res.ok) {
           const data = await res.json();
           const currentInputVal = (document.getElementById('word-term')?.value || '').trim().toLowerCase();
-          if (currentInputVal !== lowerQ) return; // User already typed further
+          if (currentInputVal !== lowerQ || !isWordModalAndTermInputActive()) {
+            if (!isWordModalAndTermInputActive()) hideWordTermSuggestions();
+            return;
+          }
 
           const seen = new Set(merged.map(m => m.term.toLowerCase()));
           if (Array.isArray(data)) {
@@ -4272,6 +4286,15 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
         }
       } catch (err) {
         // Ignore abort or offline error; local matches still work
+      }
+
+      const latestInputVal = (document.getElementById('word-term')?.value || '').trim().toLowerCase();
+      if (!isWordModalAndTermInputActive()) {
+        hideWordTermSuggestions();
+        return;
+      }
+      if (latestInputVal !== lowerQ) {
+        return;
       }
 
       // Prioritize exact prefix matches at top
@@ -4374,8 +4397,10 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
 
       const senseIdx = currentActiveSenseTab || 0;
       const defEl = document.getElementById('word-def-' + senseIdx);
-      if (defEl) {
+      if (defEl && document.activeElement !== defEl) {
+        window._suppressWordDefFocusIdx = senseIdx;
         defEl.focus();
+        window._suppressWordDefFocusIdx = -1;
       }
       triggerWordDefSuggestions(senseIdx, true);
     }
@@ -4540,6 +4565,9 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
     }
 
     function handleWordDefFocus(idx) {
+      if (window._suppressWordDefFocusIdx === idx) {
+        return;
+      }
       if (wordDefHideTimers[idx]) {
         clearTimeout(wordDefHideTimers[idx]);
         wordDefHideTimers[idx] = null;
@@ -4574,7 +4602,11 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
     async function triggerWordDefSuggestions(idx, forceShow = false, filterText = '') {
       const term = (document.getElementById('word-term')?.value || '').trim();
       const box = document.getElementById('word-def-suggestions-' + idx);
-      if (!box) return;
+      const modalWordEl = document.getElementById('modal-word');
+      if (!box || !modalWordEl || !modalWordEl.classList.contains('active')) {
+        if (box) box.style.display = 'none';
+        return;
+      }
 
       if (!term) {
         if (forceShow) {
@@ -4586,6 +4618,18 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
         return;
       }
 
+      const defEl = document.getElementById('word-def-' + idx);
+      if (forceShow) {
+        if (defEl && document.activeElement !== defEl) {
+          window._suppressWordDefFocusIdx = idx;
+          defEl.focus();
+          window._suppressWordDefFocusIdx = -1;
+        }
+      } else if (!defEl || document.activeElement !== defEl) {
+        box.style.display = 'none';
+        return;
+      }
+
       const cached = wordMeaningSuggestCache[term.toLowerCase()];
       if (!cached) {
         box.innerHTML = `<div style="font-size: 11.5px; color: var(--text-muted); padding: 6px 10px;">⏳ Đang tìm gợi ý nghĩa tiếng Việt cho <strong>"${escapeHtml(term)}"</strong>...</div>`;
@@ -4593,7 +4637,29 @@ Return ONLY a valid raw JSON 2D array with NO markdown fences:
       }
 
       const list = await prefetchWordMeaningsForTerm(term);
+
+      const latestModalEl = document.getElementById('modal-word');
+      const latestTerm = (document.getElementById('word-term')?.value || '').trim();
+      const latestDefEl = document.getElementById('word-def-' + idx);
+      if (!latestModalEl || !latestModalEl.classList.contains('active') || latestTerm.toLowerCase() !== term.toLowerCase()) {
+        box.style.display = 'none';
+        return;
+      }
+
       if (!list || list.length === 0) {
+        box.style.display = 'none';
+        if (forceShow && typeof showToast === 'function') {
+          const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+          showToast(
+            isOffline
+              ? `📡 Bạn đang ngoại tuyến (Offline) nên chưa thể tải gợi ý nghĩa cho "${term}".`
+              : `💡 Không tìm thấy gợi ý nghĩa tiếng Việt phù hợp cho "${term}".`
+          );
+        }
+        return;
+      }
+
+      if (!latestDefEl || document.activeElement !== latestDefEl) {
         box.style.display = 'none';
         return;
       }

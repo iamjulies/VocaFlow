@@ -1,4 +1,30 @@
 ================================================================================
+Phiên bản: v1.0-4 (Build 363) - Vá Lỗi & Tinh Chỉnh Toàn Diện: Hiển Thị Modal AdBlock, Bật Mặc Định & Ducking Nhạc Nền VocaSoundtrack, Vá Race Condition Autocomplete, Xóa Triệt Để Tài Khoản Admin Portal & Chuẩn Hóa Script Đa Môi Trường
+================================================================================
+1. [Khắc Phục Hiển Thị & Chặn Thoát Lậu Modal Cảnh Báo AdBlock]:
+   - Gỡ bỏ thuộc tính inline `style="display: none;"` trên `#modal-adblock-warning` (`modal-adblock-warning.html`) để `.modal-overlay.active { display: flex; }` hiển thị bình thường khi kích hoạt.
+   - Chặn phím `Escape` đóng lậu `#modal-adblock-warning` trong trình lắng nghe phím toàn cục (`app.js`), yêu cầu người dùng chọn tải lại trang hoặc nút bypass tạm thời.
+   - Nâng cấp `checkAndTriggerAdBlockDetection()` (`02-state-core.js`): kiểm tra trạng thái mạng `navigator.onLine` tránh báo lỗi oan khi chạy offline/rớt mạng và bổ sung `AbortController` timeout 4 giây cho truy vấn `adsbygoogle.js`.
+
+2. [Hoàn Thiện Nhạc Nền VocaSoundtrack BGM & Tự Động Giảm Âm Khi Phát Âm / Thu Âm]:
+   - Đặt mặc định bật nhạc nền VocaSoundtrack (`!== 'false'`) ở âm lượng dịu nhẹ 25%, kèm kiểm tra `Number.isFinite(...)` an toàn khi đọc `localStorage` để tránh lỗi `NaN`.
+   - Sửa cơ chế tự phát sau tương tác đầu tiên (`tryAutoStartSoundtrackOnUserGesture`): gỡ bỏ `{ once: true }` và hàm arrow ẩn danh, chỉ hủy lắng nghe đúng tham chiếu hàm sau khi `audio.play()` thành công.
+   - Bổ sung cơ chế tự động giảm nhỏ âm lượng (duck) khi phát âm TTS (`speakText`, `playAudioAsync`, `playClozePassageAudio`, Nghe Dictation, Nghe lại bản thu Speaking) và tự động tạm dừng nhạc nền trong lúc thu âm Speaking / AI Mentor rồi khôi phục mượt mà sau khi xong.
+   - Chỉnh sửa comment tại `modal-settings.html` và khắc phục lỗi mã hóa tiếng Việt ở `setAdminVipStatus` (`02-state-core.js`).
+
+3. [Vá Race Condition & Nâng Cấp UX Autocomplete Kiểu Quizlet (`04-decks-manager.js`)]:
+   - Kiểm tra đồng thời `#modal-word` vẫn đang `.active`, từ gốc không đổi và ô input tương ứng còn đang focus sau khi hoàn tất bất đồng bộ Datamuse / Google Translate trong `fetchAndRenderWordTermSuggestions` và `triggerWordDefSuggestions`.
+   - Hiển thị `showToast` rõ ràng khi bấm nút `💡 Gợi ý nghĩa` (`forceShow = true`) mà đang ngoại tuyến hoặc không tìm thấy nghĩa phù hợp.
+
+4. [Hoàn Thiện Xóa & Khử Trùng Tài Khoản Trong Admin Portal (`03-auth.js`)]:
+   - Mở rộng `deleteStudentAccountOnCloud`: xóa đồng bộ cả `/vip_users_index/${uid}.json` lẫn các node phụ trùng email đã được gộp trong `fetchAdminStudentsList` để tránh tài khoản trùng trồi lên lại khi tải lại trang.
+   - Cập nhật tức thời các chỉ số thống kê trên giao diện Admin (`#admin-stat-total-students`, bộ đếm pill All / VIP / Free) qua hàm `updateAdminStudentsStatsUI()`.
+
+5. [Chuẩn Hóa Đường Dẫn Script, Dọn Rác Repo & Đồng Bộ 7 Điểm (`v1.0-4 Build 363`)]:
+   - Loại bỏ đường dẫn hardcode máy cũ trong `build_vocaflow.ps1`, `test_suite_v1.ps1` và `GITHUB_RELEASE/push_github.ps1`; tự động dùng `$PSScriptRoot` và `Get-Command git`.
+   - Bổ sung `*_err.txt`, `*.log`, `edge_eval_err.txt` vào `.gitignore`, gỡ các tệp log tạm khỏi git tracking, bổ sung kiểm tra AdBlock/Soundtrack/Admin vào `test_suite_v1.ps1`, và đồng bộ nhất quán 7-Point Version `v1.0-4 (Build 363)`.
+
+================================================================================
 Phiên bản: v1.0-3 (Build 362) - Hệ Thống Nhận Diện Trình Chặn Quảng Cáo (AdBlock Detector) & Tích Hợp Nhạc Nền VocaFlow Soundtrack (Lo-Fi Chill Focus BGM) Tùy Chỉnh Âm Lượng
 ================================================================================
 1. [Hệ Thống Nhận Biết Trình Chặn Quảng Cáo & Modal Nhắc Nhở Nhân Văn (AdBlock Detector)]:

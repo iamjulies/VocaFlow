@@ -1,13 +1,13 @@
-﻿// VOCAFLOW 02-STATE-CORE.JS (v1.0-3 Build 362)
+﻿// VOCAFLOW 02-STATE-CORE.JS (v1.0-4 Build 363)
 // Global constants, core database state, storage keys, recovery & audio engine
 // =========================================================================
 
     // =========================================================================
-    // VOCAFLOW CONSTANTS & APP VERSION (v1.0-3 Build 362)
+    // VOCAFLOW CONSTANTS & APP VERSION (v1.0-4 Build 363)
     // =========================================================================
-    const VOCAFLOW_APP_VERSION = 'v1.0-3';
-    const VOCAFLOW_APP_FULL_TITLE = 'VocaFlow v1.0-3 (Build 362)';
-    const VOCAFLOW_APP_BUILD = 362;
+    const VOCAFLOW_APP_VERSION = 'v1.0-4';
+    const VOCAFLOW_APP_FULL_TITLE = 'VocaFlow v1.0-4 (Build 363)';
+    const VOCAFLOW_APP_BUILD = 363;
     window.VOCAFLOW_APP_VERSION = VOCAFLOW_APP_VERSION;
     window.VOCAFLOW_APP_FULL_TITLE = VOCAFLOW_APP_FULL_TITLE;
     window.VOCAFLOW_APP_BUILD = VOCAFLOW_APP_BUILD;
@@ -464,7 +464,8 @@
       updateAuthUI();
       refreshAdminVipUI();
       if (typeof updateAiChatQuotaUI === 'function') updateAiChatQuotaUI();
-      showToast(enable ? `ðŸ‘‘ ÄÃ£ kÃ­ch hoáº¡t cháº¿ Ä‘á»™ VIP (${tier.toUpperCase()}) thÃ nh cÃ´ng!` : 'âŒ ÄÃ£ táº¯t cháº¿ Ä‘á»™ VIP (TÃ i khoáº£n vá» tráº¡ng thÃ¡i ThÆ°á»ng)');
+      showToast(enable ? `👑 Đã kích hoạt chế độ VIP (${tier.toUpperCase()}) thành công!` : '❌ Đã tắt chế độ VIP (Tài khoản về trạng thái Thường)');
+
     }
     function toggleAdminVipStatus() {
       setAdminVipStatus(!adminVipOverride, 'lifetime');
@@ -637,28 +638,94 @@
     }
 
     // =========================================================================
-    // VOCAFLOW BACKGROUND SOUNDTRACK (BGM) ENGINE (v1.0-3 Build 362)
+    // VOCAFLOW BACKGROUND SOUNDTRACK (BGM) ENGINE (v1.0-4 Build 363)
     // =========================================================================
     const STORAGE_KEY_SOUNDTRACK_ENABLED = 'vocaflow_soundtrack_enabled';
     const STORAGE_KEY_SOUNDTRACK_VOLUME = 'vocaflow_soundtrack_volume';
 
-    let soundtrackEnabledSetting = localStorage.getItem(STORAGE_KEY_SOUNDTRACK_ENABLED) === 'true';
-    let soundtrackVolumeSetting = localStorage.getItem(STORAGE_KEY_SOUNDTRACK_VOLUME) !== null 
-      ? parseFloat(localStorage.getItem(STORAGE_KEY_SOUNDTRACK_VOLUME)) 
+    let soundtrackEnabledSetting = localStorage.getItem(STORAGE_KEY_SOUNDTRACK_ENABLED) !== 'false';
+    const _rawSoundtrackVol = localStorage.getItem(STORAGE_KEY_SOUNDTRACK_VOLUME);
+    const _parsedSoundtrackVol = _rawSoundtrackVol !== null ? parseFloat(_rawSoundtrackVol) : NaN;
+    let soundtrackVolumeSetting = (Number.isFinite(_parsedSoundtrackVol) && _parsedSoundtrackVol >= 0 && _parsedSoundtrackVol <= 1)
+      ? _parsedSoundtrackVol
       : 0.25; // Moderate 25% gentle volume as requested
 
     let vocaSoundtrackAudio = null;
+    const soundtrackDuckReasons = new Set();
+    const soundtrackPauseReasons = new Set();
+    let soundtrackWasPlayingBeforePause = false;
+    let currentSpeakTextSafetyTimer = null;
+
+    function getClampedSoundtrackBaseVolume() {
+      return (Number.isFinite(soundtrackVolumeSetting) && soundtrackVolumeSetting >= 0 && soundtrackVolumeSetting <= 1)
+        ? soundtrackVolumeSetting
+        : 0.25;
+    }
+
+    function applyEffectiveSoundtrackState() {
+      if (!vocaSoundtrackAudio) return;
+      const baseVol = getClampedSoundtrackBaseVolume();
+      const isPausedByActivity = soundtrackPauseReasons.size > 0;
+      const isDucked = soundtrackDuckReasons.size > 0;
+      const effectiveVol = isDucked ? Math.min(baseVol, Math.max(0.02, Math.round(baseVol * 20) / 100)) : baseVol;
+      try {
+        vocaSoundtrackAudio.volume = Math.max(0, Math.min(1, effectiveVol));
+      } catch (e) {}
+
+      if (!soundtrackEnabledSetting || isPausedByActivity) {
+        if (!vocaSoundtrackAudio.paused) {
+          vocaSoundtrackAudio.pause();
+        }
+      } else if (soundtrackWasPlayingBeforePause && soundtrackPauseReasons.size === 0) {
+        soundtrackWasPlayingBeforePause = false;
+        vocaSoundtrackAudio.play().catch(() => {});
+      }
+    }
+
+    function duckSoundtrack(reason = 'tts') {
+      soundtrackDuckReasons.add(reason);
+      applyEffectiveSoundtrackState();
+    }
+    window.duckSoundtrack = duckSoundtrack;
+
+    function unduckSoundtrack(reason = 'tts') {
+      soundtrackDuckReasons.delete(reason);
+      applyEffectiveSoundtrackState();
+    }
+    window.unduckSoundtrack = unduckSoundtrack;
+
+    function pauseSoundtrackForActivity(reason = 'recording') {
+      if (vocaSoundtrackAudio && !vocaSoundtrackAudio.paused) {
+        soundtrackWasPlayingBeforePause = true;
+      }
+      soundtrackPauseReasons.add(reason);
+      applyEffectiveSoundtrackState();
+    }
+    window.pauseSoundtrackForActivity = pauseSoundtrackForActivity;
+
+    function resumeSoundtrackForActivity(reason = 'recording') {
+      soundtrackPauseReasons.delete(reason);
+      applyEffectiveSoundtrackState();
+    }
+    window.resumeSoundtrackForActivity = resumeSoundtrackForActivity;
+
+    function removeSoundtrackGestureListeners() {
+      document.removeEventListener('click', tryAutoStartSoundtrackOnUserGesture);
+      document.removeEventListener('touchstart', tryAutoStartSoundtrackOnUserGesture);
+      document.removeEventListener('keydown', tryAutoStartSoundtrackOnUserGesture);
+    }
 
     function initVocaSoundtrackAudio() {
       if (!vocaSoundtrackAudio) {
         vocaSoundtrackAudio = new Audio('./audio/VocaSoundtrack.mp3');
         vocaSoundtrackAudio.loop = true;
-        vocaSoundtrackAudio.volume = soundtrackVolumeSetting;
+        vocaSoundtrackAudio.volume = getClampedSoundtrackBaseVolume();
         // Fallback to Cloud URL if relative path fails
         vocaSoundtrackAudio.onerror = () => {
           if (vocaSoundtrackAudio && !vocaSoundtrackAudio.src.includes('iamjulies.github.io')) {
             vocaSoundtrackAudio.src = 'https://iamjulies.github.io/VocaFlow/audio/VocaSoundtrack.mp3';
-            if (soundtrackEnabledSetting) {
+            applyEffectiveSoundtrackState();
+            if (soundtrackEnabledSetting && soundtrackPauseReasons.size === 0) {
               vocaSoundtrackAudio.play().catch(() => {});
             }
           }
@@ -675,14 +742,19 @@
 
       const audio = initVocaSoundtrackAudio();
       if (soundtrackEnabledSetting) {
-        audio.volume = soundtrackVolumeSetting;
-        audio.play().catch((err) => {
-          console.log('Soundtrack autoplay prevented, awaiting user gesture:', err);
-        });
+        applyEffectiveSoundtrackState();
+        if (soundtrackPauseReasons.size === 0) {
+          audio.play().then(() => {
+            removeSoundtrackGestureListeners();
+          }).catch((err) => {
+            console.log('Soundtrack autoplay prevented, awaiting user gesture:', err);
+          });
+        }
         if (typeof showToast === 'function') {
           showToast('🎶 Đã bật nhạc nền VocaFlow (Lo-Fi Chill)!');
         }
       } else {
+        soundtrackWasPlayingBeforePause = false;
         audio.pause();
         if (typeof showToast === 'function') {
           showToast('🔇 Đã tắt nhạc nền.');
@@ -692,47 +764,51 @@
     window.toggleSoundtrackSetting = toggleSoundtrackSetting;
 
     function updateSoundtrackVolumeSetting(val) {
-      const num = parseInt(val, 10) || 0;
+      const parsed = parseInt(val, 10);
+      const num = Number.isFinite(parsed) ? parsed : 25;
       soundtrackVolumeSetting = Math.max(0, Math.min(100, num)) / 100;
       localStorage.setItem(STORAGE_KEY_SOUNDTRACK_VOLUME, soundtrackVolumeSetting.toString());
       const lbl = document.getElementById('settings-soundtrack-volume-label');
       if (lbl) lbl.textContent = Math.round(soundtrackVolumeSetting * 100) + '%';
 
-      if (vocaSoundtrackAudio) {
-        vocaSoundtrackAudio.volume = soundtrackVolumeSetting;
-      }
+      applyEffectiveSoundtrackState();
     }
     window.updateSoundtrackVolumeSetting = updateSoundtrackVolumeSetting;
 
     function tryAutoStartSoundtrackOnUserGesture() {
       if (!soundtrackEnabledSetting) return;
+      if (soundtrackPauseReasons.size > 0) return;
       const audio = initVocaSoundtrackAudio();
-      if (audio.paused) {
-        audio.volume = soundtrackVolumeSetting;
-        audio.play().then(() => {
-          document.removeEventListener('click', tryAutoStartSoundtrackOnUserGesture);
-          document.removeEventListener('touchstart', tryAutoStartSoundtrackOnUserGesture);
-          document.removeEventListener('keydown', tryAutoStartSoundtrackOnUserGesture);
+      if (!audio.paused) {
+        removeSoundtrackGestureListeners();
+        return;
+      }
+      applyEffectiveSoundtrackState();
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(() => {
+          removeSoundtrackGestureListeners();
         }).catch(() => {});
       }
     }
     window.tryAutoStartSoundtrackOnUserGesture = tryAutoStartSoundtrackOnUserGesture;
 
     function syncSoundtrackSettingsUI() {
+      const safeVol = getClampedSoundtrackBaseVolume();
       const chk = document.getElementById('settings-soundtrack-enabled-checkbox');
       const slider = document.getElementById('settings-soundtrack-volume-slider');
       const lbl = document.getElementById('settings-soundtrack-volume-label');
       const volCont = document.getElementById('settings-soundtrack-volume-container');
 
       if (chk) chk.checked = soundtrackEnabledSetting;
-      if (slider) slider.value = Math.round(soundtrackVolumeSetting * 100);
-      if (lbl) lbl.textContent = Math.round(soundtrackVolumeSetting * 100) + '%';
+      if (slider) slider.value = Math.round(safeVol * 100);
+      if (lbl) lbl.textContent = Math.round(safeVol * 100) + '%';
       if (volCont) volCont.style.opacity = soundtrackEnabledSetting ? '1' : '0.5';
     }
     window.syncSoundtrackSettingsUI = syncSoundtrackSettingsUI;
 
     // =========================================================================
-    // ADBLOCK DETECTOR & WARNING CONTROLLER (v1.0-3 Build 362)
+    // ADBLOCK DETECTOR & WARNING CONTROLLER (v1.0-4 Build 363)
     // =========================================================================
     let isAdBlockDetectorRunning = false;
 
@@ -742,6 +818,9 @@
 
       // 2. Check if user temporarily bypassed warning in this session
       if (sessionStorage.getItem('vocaflow_adblock_bypassed_session') === 'true') return;
+
+      // 3. Do not falsely trigger when offline
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
       if (isAdBlockDetectorRunning) return;
       isAdBlockDetectorRunning = true;
@@ -762,33 +841,50 @@
       setTimeout(async () => {
         let isBlocked = false;
         try {
-          const computed = window.getComputedStyle(bait);
-          if (bait.offsetHeight === 0 || bait.clientHeight === 0 || computed.display === 'none' || computed.visibility === 'hidden') {
-            isBlocked = true;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return;
           }
-        } catch (e) {}
 
-        // Test 2: Bait Network Fetch (if element wasn't hidden by CSS rules)
-        if (!isBlocked) {
           try {
-            await fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {
-              method: 'HEAD',
-              mode: 'no-cors',
-              cache: 'no-store'
-            });
-          } catch (netErr) {
-            isBlocked = true; // Blocked by client / DNS / extension
+            const computed = window.getComputedStyle(bait);
+            if (bait.offsetHeight === 0 || bait.clientHeight === 0 || computed.display === 'none' || computed.visibility === 'hidden') {
+              isBlocked = true;
+            }
+          } catch (e) {}
+
+          // Test 2: Bait Network Fetch (if element wasn't hidden by CSS rules)
+          if (!isBlocked && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            const adAbortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const adFetchTimer = adAbortCtrl ? setTimeout(() => {
+              try { adAbortCtrl.abort(); } catch (e) {}
+            }, 4000) : null;
+            try {
+              await fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {
+                method: 'HEAD',
+                mode: 'no-cors',
+                cache: 'no-store',
+                signal: adAbortCtrl ? adAbortCtrl.signal : undefined
+              });
+              if (adFetchTimer) clearTimeout(adFetchTimer);
+            } catch (netErr) {
+              if (adFetchTimer) clearTimeout(adFetchTimer);
+              const isTimeout = netErr && netErr.name === 'AbortError';
+              const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+              if (!isTimeout && !isOffline) {
+                isBlocked = true; // Blocked by client / DNS / extension
+              }
+            }
           }
-        }
 
-        if (bait.parentNode) {
-          bait.parentNode.removeChild(bait);
+          if (isBlocked && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            showAdBlockWarningModal();
+          }
+        } finally {
+          if (bait.parentNode) {
+            bait.parentNode.removeChild(bait);
+          }
+          isAdBlockDetectorRunning = false;
         }
-
-        if (isBlocked) {
-          showAdBlockWarningModal();
-        }
-        isAdBlockDetectorRunning = false;
       }, 1200);
     }
     window.checkAndTriggerAdBlockDetection = checkAndTriggerAdBlockDetection;
@@ -4288,6 +4384,10 @@
     }
 
     function stopAllAudio() {
+      if (currentSpeakTextSafetyTimer) {
+        clearTimeout(currentSpeakTextSafetyTimer);
+        currentSpeakTextSafetyTimer = null;
+      }
       if (currentActiveAudio) {
         try {
           currentActiveAudio.onended = null;
@@ -4303,6 +4403,7 @@
           window.speechSynthesis.cancel();
         } catch (e) {}
       }
+      unduckSoundtrack('tts');
     }
 
     function cleanTextForSpeech(text) {
@@ -4358,6 +4459,7 @@
       if (!clean) return;
 
       stopAllAudio();
+      duckSoundtrack('tts');
 
       const targetLang = (lang === 'vi' || lang.startsWith('vi')) ? 'vi' : ((lang === 'en-GB' || lang === 'uk') ? 'en-GB' : 'en-US');
       const cacheKey = `${targetLang}_${clean}`;
@@ -4369,7 +4471,7 @@
       // If circuit breaker is tripped and no cached audio, use SpeechSynthesis directly
       const isCircuitBroken = Date.now() < googleTtsCircuitBreakerUntil;
       if (!cachedBlobUrl && isCircuitBroken) {
-        return _fallbackSpeechSynthesisAsync(clean, targetLang, speed);
+        return _fallbackSpeechSynthesisAsync(clean, targetLang, speed).finally(() => unduckSoundtrack('tts'));
       }
 
       let audioSrc = cachedBlobUrl || `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${targetLang}&q=${encoded}`;
@@ -4385,6 +4487,7 @@
             isResolved = true;
             if (safetyTimer) clearTimeout(safetyTimer);
             if (currentActiveAudio === audio) currentActiveAudio = null;
+            unduckSoundtrack('tts');
             setTimeout(resolve, 150);
           }
         };
@@ -4499,6 +4602,16 @@
       if (!clean) return;
 
       stopAllAudio();
+      duckSoundtrack('tts');
+
+      const releaseTtsDuck = () => {
+        if (currentSpeakTextSafetyTimer) {
+          clearTimeout(currentSpeakTextSafetyTimer);
+          currentSpeakTextSafetyTimer = null;
+        }
+        unduckSoundtrack('tts');
+      };
+      currentSpeakTextSafetyTimer = setTimeout(releaseTtsDuck, Math.max(4000, Math.ceil((clean.length / 6) * 1000) + 3000));
 
       const lang = (accent === 'en-GB' || accent === 'uk') ? 'en-GB' : (accent === 'vi' ? 'vi' : 'en-US');
       const cacheKey = `${lang}_${clean}`;
@@ -4506,7 +4619,7 @@
 
       // If circuit breaker is active and no cache, speak immediately via SpeechSynthesis with 0ms latency
       if (!cachedBlobUrl && Date.now() < googleTtsCircuitBreakerUntil) {
-        _fallbackNaturalSpeechSynthesis(clean, lang);
+        _fallbackNaturalSpeechSynthesis(clean, lang, releaseTtsDuck);
         return;
       }
 
@@ -4526,12 +4639,17 @@
 
         currentActiveAudio = audio;
 
+        audio.onended = () => {
+          if (currentActiveAudio === audio) currentActiveAudio = null;
+          releaseTtsDuck();
+        };
+
         audio.onerror = () => {
           if (!cachedBlobUrl) {
             googleTtsConsecutiveErrors++;
             googleTtsCircuitBreakerUntil = Date.now() + 60000;
           }
-          _fallbackNaturalSpeechSynthesis(clean, lang);
+          _fallbackNaturalSpeechSynthesis(clean, lang, releaseTtsDuck);
         };
 
         audio.src = audioSrc;
@@ -4547,25 +4665,39 @@
               googleTtsConsecutiveErrors++;
               googleTtsCircuitBreakerUntil = Date.now() + 60000;
             }
-            _fallbackNaturalSpeechSynthesis(clean, lang);
+            _fallbackNaturalSpeechSynthesis(clean, lang, releaseTtsDuck);
           });
         }
       } catch (e) {
-        _fallbackNaturalSpeechSynthesis(clean, lang);
+        _fallbackNaturalSpeechSynthesis(clean, lang, releaseTtsDuck);
       }
     }
 
-    function _fallbackNaturalSpeechSynthesis(text, lang = 'en-US') {
-      if (!('speechSynthesis' in window)) return;
+    function _fallbackNaturalSpeechSynthesis(text, lang = 'en-US', onComplete = null) {
+      if (!('speechSynthesis' in window)) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
       const bestVoice = getBestVoiceForLang(lang);
       const isVi = (lang === 'vi' || lang.startsWith('vi'));
-      if (isVi && !bestVoice) return;
+      if (isVi && !bestVoice) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
 
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = lang;
       utterance.rate = currentSpeechRateEn || 0.9;
       if (bestVoice) utterance.voice = bestVoice;
+      let doneCalled = false;
+      const finishUtt = () => {
+        if (doneCalled) return;
+        doneCalled = true;
+        if (typeof onComplete === 'function') onComplete();
+      };
+      utterance.onend = finishUtt;
+      utterance.onerror = finishUtt;
       window.speechSynthesis.speak(utterance);
     }
 
