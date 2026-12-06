@@ -20,3 +20,6 @@
   5. **Script Portability, `.gitignore`, Pre-Flight Tests & 7-Point Version Sync (`v1.0-4 Build 363`)**:
      - Replaced old hardcoded repo and `git.exe` paths in `build_vocaflow.ps1`, `test_suite_v1.ps1`, and `GITHUB_RELEASE/push_github.ps1` using `$PSScriptRoot` and `Get-Command git`.
      - Added `*_err.txt` / `edge_eval_err.txt` / `*.log` to `.gitignore`, untracked temp logs, expanded `test_suite_v1.ps1` assertions, and synchronized `v1.0-4 (Build 363)` across all 7 version points.
+  6. **GitHub Pages Scope Isolation & Cleanup Service Worker (Option A)**:
+     - Isolated `iamjulies/iamjulies.github.io` deploy in `GITHUB_RELEASE/push_github.ps1` to push only `.nojekyll`, lightweight query/hash-preserving `index.html` redirect to `https://iamjulies.github.io/VocaFlow/`, and self-destructing cleanup `sw.js` (unregisters legacy root SW & clears old root caches so sibling project routes like `/hnue-quiz/` are unaffected).
+     - Added `*.github.io` + `/VocaFlow` subpath guard before `navigator.serviceWorker.register(...)` in `02-state-core.js`, and `self.registration.scope` enforcement in `sw.js` / `Release_App/sw.js`.

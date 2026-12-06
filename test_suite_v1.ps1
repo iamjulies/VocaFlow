@@ -89,9 +89,15 @@ Assert-Check "Periodic sync guarded with document.hidden" ($authJs.Contains("doc
 
 $swJs = [System.IO.File]::ReadAllText("$root\sw.js", [System.Text.Encoding]::UTF8)
 $releaseSw = [System.IO.File]::ReadAllText("$root\Release_App\sw.js", [System.Text.Encoding]::UTF8)
+$manifestJson = [System.IO.File]::ReadAllText("$root\manifest.json", [System.Text.Encoding]::UTF8)
+$pushScriptCheck = [System.IO.File]::ReadAllText("$root\GITHUB_RELEASE\push_github.ps1", [System.Text.Encoding]::UTF8)
 Assert-Check "sw.js cache name updated to vocaflow-pwa-v1.0-4" ($swJs.Contains("vocaflow-pwa-v1.0-4"))
 Assert-Check "Release_App/sw.js cache name updated to vocaflow-pwa-v1.0-4" ($releaseSw.Contains("vocaflow-pwa-v1.0-4"))
 Assert-Check "sw.js caches VocaSoundtrack.mp3" ($swJs.Contains("VocaSoundtrack.mp3"))
+Assert-Check "sw.js enforces self.registration.scope in fetch" ($swJs.Contains("self.registration.scope") -and $releaseSw.Contains("self.registration.scope"))
+Assert-Check "manifest.json locks id, start_url, scope to /VocaFlow/" ($manifestJson.Contains('"id": "/VocaFlow/"') -and $manifestJson.Contains('"start_url": "/VocaFlow/"') -and $manifestJson.Contains('"scope": "/VocaFlow/"'))
+Assert-Check "02-state-core.js guards *.github.io SW registration to /VocaFlow/" ($stateCore.Contains("isInVocaFlowSubpath") -and $stateCore.Contains("reg.unregister()"))
+Assert-Check "push_github.ps1 isolates iamjulies.github.io (redirect + cleanup SW only)" ($pushScriptCheck.Contains("self.registration.unregister()") -and $pushScriptCheck.Contains("https://iamjulies.github.io/VocaFlow/") -and -not $pushScriptCheck.Contains('Copy-Item "$root\404.html" "$ioDir\404.html"') -and -not $pushScriptCheck.Contains('Copy-Item "$root\vocaflow.html" "$ioDir\vocaflow.html"'))
 
 # -------------------------------------------------------------------------
 # TEST 5: 7-POINT VERSION CONSISTENCY (v1.0-4 Build 363)

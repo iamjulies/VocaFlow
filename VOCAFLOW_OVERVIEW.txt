@@ -24,6 +24,11 @@ Phiên bản: v1.0-4 (Build 363) - Vá Lỗi & Tinh Chỉnh Toàn Diện: Hiển
    - Loại bỏ đường dẫn hardcode máy cũ trong `build_vocaflow.ps1`, `test_suite_v1.ps1` và `GITHUB_RELEASE/push_github.ps1`; tự động dùng `$PSScriptRoot` và `Get-Command git`.
    - Bổ sung `*_err.txt`, `*.log`, `edge_eval_err.txt` vào `.gitignore`, gỡ các tệp log tạm khỏi git tracking, bổ sung kiểm tra AdBlock/Soundtrack/Admin vào `test_suite_v1.ps1`, và đồng bộ nhất quán 7-Point Version `v1.0-4 (Build 363)`.
 
+6. [Tách Triệt Để GitHub Pages Root & Bảo Vệ Phạm Vi Service Worker (Hướng A)]:
+   - Giữ nguyên deploy đầy đủ VocaFlow lên `iamjulies/VocaFlow` (`gh-pages`, live tại `https://iamjulies.github.io/VocaFlow/`) với `manifest.json` (`id`/`start_url`/`scope`: `/VocaFlow/`) và `404.html`.
+   - Tách `iamjulies/iamjulies.github.io`: chỉ đẩy `.nojekyll`, `index.html` redirect nhẹ sang `https://iamjulies.github.io/VocaFlow/` (giữ nguyên query + hash) và `sw.js` tự hủy (`self.skipWaiting()`, xóa Cache Storage cũ, `self.registration.unregister()`, reload tab) để không chiếm route hoặc Service Worker của các repo con khác như `/hnue-quiz/`.
+   - Gia cố phạm vi đăng ký Service Worker trong `02-state-core.js` và kiểm tra `self.registration.scope` trong `sw.js` (`Release_App/sw.js`).
+
 ================================================================================
 Phiên bản: v1.0-3 (Build 362) - Hệ Thống Nhận Diện Trình Chặn Quảng Cáo (AdBlock Detector) & Tích Hợp Nhạc Nền VocaFlow Soundtrack (Lo-Fi Chill Focus BGM) Tùy Chỉnh Âm Lượng
 ================================================================================

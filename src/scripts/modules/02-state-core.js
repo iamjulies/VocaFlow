@@ -2597,9 +2597,43 @@
       }
     }
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').then((reg) => {
+        const hostname = (window.location.hostname || '').toLowerCase();
+        const pathname = window.location.pathname || '/';
+        const isGithubIo = hostname === 'github.io' || hostname.endsWith('.github.io');
+        const isInVocaFlowSubpath = /^\/vocaflow(\/|$)/i.test(pathname);
+        const rootScopeUrl = window.location.origin + '/';
+
+        // Guard *.github.io: NEVER register VocaFlow SW outside /VocaFlow/ (avoid hijacking root or sibling repos like /hnue-quiz/)
+        if (isGithubIo && !isInVocaFlowSubpath) {
+          if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+            navigator.serviceWorker.getRegistrations().then((regs) => {
+              regs.forEach((reg) => {
+                if (reg && (reg.scope === rootScopeUrl || reg.scope.replace(/\/+$/, '') === window.location.origin)) {
+                  reg.unregister().catch(() => {});
+                }
+              });
+            }).catch(() => {});
+          }
+          return;
+        }
+
+        // Clean up any legacy root-scoped SW while running inside /VocaFlow/
+        if (isGithubIo && isInVocaFlowSubpath && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          navigator.serviceWorker.getRegistrations().then((regs) => {
+            regs.forEach((reg) => {
+              if (reg && reg.scope === rootScopeUrl) {
+                reg.unregister().catch(() => {});
+              }
+            });
+          }).catch(() => {});
+        }
+
+        const swUrl = isGithubIo ? '/VocaFlow/sw.js' : './sw.js';
+        const swScope = isGithubIo ? '/VocaFlow/' : './';
+
+        navigator.serviceWorker.register(swUrl, { scope: swScope }).then((reg) => {
           reg.update().catch(() => {});
           reg.onupdatefound = () => {
             const installingWorker = reg.installing;

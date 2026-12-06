@@ -8,7 +8,7 @@
     (function() {
       var l = window.location;
       var pathname = l.pathname;
-      var pathSegmentsToKeep = (l.hostname === 'localhost' || l.hostname === '127.0.0.1' || !pathname.toLowerCase().startsWith('/vocaflow')) ? 0 : 1;
+      var pathSegmentsToKeep = (l.hostname === 'localhost' || l.hostname === '127.0.0.1' || !/^\/vocaflow(\/|$)/i.test(pathname)) ? 0 : 1;
       var repoPath = pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/');
       var targetPath = pathname.slice(repoPath.length) + l.search + l.hash;
 

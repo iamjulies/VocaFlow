@@ -55,6 +55,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Strictly enforce SW scope: never intercept URLs outside self.registration.scope (e.g. sibling repos)
+  const rawScope = (self.registration && self.registration.scope) ? self.registration.scope : '';
+  const normalizedScope = rawScope ? (rawScope.endsWith('/') ? rawScope : (rawScope + '/')) : '';
+  if (normalizedScope && !event.request.url.startsWith(normalizedScope)) {
+    return;
+  }
+
+  // Defense-in-depth on *.github.io: only handle /VocaFlow/... paths
+  try {
+    const reqUrl = new URL(event.request.url);
+    const host = (reqUrl.hostname || '').toLowerCase();
+    if ((host === 'github.io' || host.endsWith('.github.io')) && !/^\/vocaflow(\/|$)/i.test(reqUrl.pathname)) {
+      return;
+    }
+  } catch (e) {}
+
   // Fast Navigation / SPA Shell response: serve cached index.html immediately with background revalidation
   if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
